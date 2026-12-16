@@ -34,7 +34,7 @@ local Drawing = Drawing or {}
 local player = Players.LocalPlayer
 local camera = Workspace.CurrentCamera
 
-local BASE_URL = "https://raw.githubusercontent.com/VoidYBA/ripizitiy/main/"
+local BASE_URL = "https://raw.githubusercontent.com/VoidYBA/ripizitiy2/main/"
 
 if game.PlaceId ~= 2809202155 then
     warn("[Pride Hub] Внимание! Ты инжектишь скрипт не в YBA.")
@@ -792,6 +792,7 @@ Pride.ThreeDOff = loadModule("3doff")
 Pride.SkinChanger = loadModule("skinchanger")
 Pride.Finishers = loadModule("finishers")
 Pride.Emotes = loadModule("emotes")
+Pride.StandPilot = loadModule("pilot")
 
 local PlayerTab = Window:Tab({ Title = "Player 🏃", Icon = "user" })
 local ModifiersTab = Window:Tab({ Title = "Modifiers ✨", Icon = "sparkles" })
@@ -961,6 +962,25 @@ if Pride.Emotes then
     end })
     UnlockerSection:Button({ Title = "Hook Network (Emotes)", Callback = function()
         Pride.Emotes.HookNetwork()
+    end })
+end
+
+if Pride.StandPilot then
+    local StandPilotSection = PlayerTab:Section({ Title = "Stand Pilot" })
+    StandPilotSection:Button({ Title = "Toggle Stand", Callback = function()
+        Pride.StandPilot.ToggleStand()
+    end })
+    StandPilotSection:Toggle({ Title = "Stand Pilot", Value = false, Callback = function(enabled)
+        Pride.StandPilot.SetEnabled(enabled)
+    end })
+    StandPilotSection:Slider({ Title = "Walk Speed", Min = 1, Max = 100, Step = 1, Default = 16, Callback = function(value)
+        Pride.StandPilot.SetWalkSpeed(value)
+    end })
+    StandPilotSection:Slider({ Title = "Run Speed", Min = 1, Max = 150, Step = 1, Default = 44, Callback = function(value)
+        Pride.StandPilot.SetRunSpeed(value)
+    end })
+    StandPilotSection:Toggle({ Title = "Inf Pilot Range", Value = false, Callback = function(enabled)
+        Pride.StandPilot.SetInfiniteRange(enabled)
     end })
 end
 
@@ -1835,6 +1855,7 @@ _G.PrideHubUnload = function()
     if Pride.SkinChanger then Pride.SkinChanger.Cleanup() end
     if Pride.Finishers then Pride.Finishers.Cleanup() end
     if Pride.Emotes then Pride.Emotes.Cleanup() end
+    if Pride.StandPilot then Pride.StandPilot.Cleanup() end
     if noclipConnection then pcall(function() noclipConnection:Disconnect() end) end
     if infJumpConn then pcall(function() infJumpConn:Disconnect() end) end
     if aspectConn then pcall(function() aspectConn:Disconnect() end) end
@@ -1856,5 +1877,6 @@ _G.VoidYBAFarm = {
         if Pride.SkinChanger then Pride.SkinChanger.Cleanup() end
         if Pride.Finishers then Pride.Finishers.Cleanup() end
         if Pride.Emotes then Pride.Emotes.Cleanup() end
+        if Pride.StandPilot then Pride.StandPilot.Cleanup() end
     end
 }

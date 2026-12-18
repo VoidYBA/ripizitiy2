@@ -807,6 +807,103 @@ local AutofarmTab = Window:Tab({ Title = "Autofarm 🌾", Icon = "leaf" })
 local SkinChangerTab = Window:Tab({ Title = "Skin Changer 🎨", Icon = "palette" })
 local SettingsTab = Window:Tab({ Title = "Settings ⚙", Icon = "settings" })
 
+local ChowderTextures = {
+    { name = "Cosmic",  id = "5837152878" },
+    { name = "YBA",     id = "16989979226" },
+    { name = "Rainbow", id = "2845339141" },
+    { name = "Nurik",   id = "8301494574" },
+}
+local chowderActive = false
+local chowderDecals = {}
+local chowderCurrentTexture = "5837152878"
+
+local function clearChowderDecals()
+    for part, decals in pairs(chowderDecals) do
+        if part and part.Parent then
+            for _, d in ipairs(decals) do
+                if d and d.Parent then d:Destroy() end
+            end
+        end
+    end
+    chowderDecals = {}
+end
+
+local function applyChowderToCharacter(char, textureId)
+    if not char then return end
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            local existing = part:FindFirstChild("PrideChowderDecal")
+            if existing then existing:Destroy() end
+            local decals = {}
+            for _, face in ipairs({Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom}) do
+                local d = Instance.new("Decal")
+                d.Name = "PrideChowderDecal"
+                d.Texture = "rbxassetid://" .. textureId
+                d.Face = face
+                d.Transparency = 0
+                d.Parent = part
+                table.insert(decals, d)
+            end
+            chowderDecals[part] = decals
+        end
+    end
+end
+
+local function refreshChowder()
+    clearChowderDecals()
+    if not chowderActive then return end
+    local char = player.Character
+    if not char then return end
+    applyChowderToCharacter(char, chowderCurrentTexture)
+end
+
+local ChowderSection = VisualsTab:Section({ Title = "Chowder Effect" })
+ChowderSection:Toggle({ Title = "Enable Chowder", Value = false, Callback = function(v)
+    chowderActive = v
+    refreshChowder()
+end })
+ChowderSection:Dropdown({
+    Title = "Texture",
+    Values = {"Cosmic", "YBA", "Rainbow", "Nurik"},
+    Default = "Cosmic",
+    Callback = function(selected)
+        for _, t in ipairs(ChowderTextures) do
+            if t.name == selected then
+                chowderCurrentTexture = t.id
+                if chowderActive then refreshChowder() end
+                break
+            end
+        end
+    end,
+})
+
+player.CharacterAdded:Connect(function(char)
+    task.wait(0.3)
+    if chowderActive then refreshChowder() end
+end)
+
+table.insert(connections, RunService.Heartbeat:Connect(function()
+    if not chowderActive then return end
+    local char = player.Character
+    if char then
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") and not part:FindFirstChild("PrideChowderDecal") then
+                local decals = {}
+                for _, face in ipairs({Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom}) do
+                    local d = Instance.new("Decal")
+                    d.Name = "PrideChowderDecal"
+                    d.Texture = "rbxassetid://" .. chowderCurrentTexture
+                    d.Face = face
+                    d.Transparency = 0
+                    d.Parent = part
+                    table.insert(decals, d)
+                end
+                chowderDecals[part] = decals
+            end
+        end
+    end
+end))
+
 local PlayerSection1 = PlayerTab:Section({ Title = "Move Stacking Boxing Shuffle" })
 PlayerSection1:Toggle({ Title = "Enable MS Shuffle", Value = config.Enabled, Callback = function(v) config.Enabled = v saveConfig() end })
 PlayerSection1:Toggle({ Title = "Require Gloves", Value = config.RequireGloves, Callback = function(v) config.RequireGloves = v saveConfig() end })
@@ -1161,107 +1258,6 @@ VisSection11:Toggle({ Title = "Enable Boost FPS", Value = config.BoostFPS_Enable
     end
     saveConfig()
 end })
-
-local ChowderTextures = {
-    { name = "Cosmic",  id = "5837152878" },
-    { name = "YBA",     id = "16989979226" },
-    { name = "Rainbow", id = "2845339141" },
-    { name = "Nurik",   id = "8301494574" },
-}
-
-local chowderActive = false
-local chowderDecals = {}
-local chowderCurrentTexture = "5837152878"
-
-local function clearChowderDecals()
-    for part, decals in pairs(chowderDecals) do
-        if part and part.Parent then
-            for _, d in ipairs(decals) do
-                if d and d.Parent then d:Destroy() end
-            end
-        end
-    end
-    chowderDecals = {}
-end
-
-local function applyChowderToCharacter(char, textureId)
-    if not char then return end
-    for _, part in ipairs(char:GetDescendants()) do
-        if part:IsA("BasePart") then
-            local existing = part:FindFirstChild("PrideChowderDecal")
-            if existing then existing:Destroy() end
-            local decals = {}
-            for _, face in ipairs({Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom}) do
-                local d = Instance.new("Decal")
-                d.Name = "PrideChowderDecal"
-                d.Texture = "rbxassetid://" .. textureId
-                d.Face = face
-                d.Transparency = 0
-                d.Parent = part
-                table.insert(decals, d)
-            end
-            chowderDecals[part] = decals
-        end
-    end
-end
-
-local function refreshChowder()
-    clearChowderDecals()
-    if not chowderActive then return end
-    local char = player.Character
-    if not char then return end
-    applyChowderToCharacter(char, chowderCurrentTexture)
-end
-
-local ChowderSection = VisualsTab:Section({ Title = "Chowder Effect" })
-ChowderSection:Toggle({ Title = "Enable Chowder", Value = false, Callback = function(v)
-    chowderActive = v
-    refreshChowder()
-end })
-
-local chowderDropdown = ChowderSection:Dropdown({
-    Title = "Texture",
-    Values = {"Cosmic", "YBA", "Rainbow", "Nurik"},
-    Default = "Cosmic",
-    Callback = function(selected)
-        for _, t in ipairs(ChowderTextures) do
-            if t.name == selected then
-                chowderCurrentTexture = t.id
-                if chowderActive then refreshChowder() end
-                break
-            end
-        end
-    end,
-})
-
-player.CharacterAdded:Connect(function(char)
-    task.wait(0.3)
-    if chowderActive then
-        refreshChowder()
-    end
-end)
-
-table.insert(connections, RunService.Heartbeat:Connect(function()
-    if not chowderActive then return end
-    local char = player.Character
-    if char then
-        for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") and not part:FindFirstChild("PrideChowderDecal") then
-                local decals = {}
-                for _, face in ipairs({Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom}) do
-                    local d = Instance.new("Decal")
-                    d.Name = "PrideChowderDecal"
-                    d.Texture = "rbxassetid://" .. chowderCurrentTexture
-                    d.Face = face
-                    d.Transparency = 0
-                    d.Parent = part
-                    table.insert(decals, d)
-                end
-                chowderDecals[part] = decals
-            end
-        end
-    end
-end))
 
 if Pride.SkinChanger then
     local skinTabSection = SkinChangerTab:Section({ Title = "Select Stand" })

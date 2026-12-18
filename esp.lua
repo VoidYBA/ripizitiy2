@@ -1,9 +1,10 @@
 Pride = Pride or {}
 Pride.ESP = {}
 
+task.wait(0.15)
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 local LocalPlayer = Players.LocalPlayer
 
@@ -14,8 +15,6 @@ local ESP = {
     gui = nil,
     espLayer = nil,
     chams = {},
-    skeleton = {},
-    chamsOutline = true,
 }
 Pride.ESP = ESP
 
@@ -316,8 +315,10 @@ local function hideEntry(entry)
         entry.topRow.Visible = false
         entry.bottomRow.Visible = false
     end
-    for _, line in ipairs(entry.skeletonLines) do
-        if line then line.Visible = false end
+    if entry.skeletonLines then
+        for _, line in ipairs(entry.skeletonLines) do
+            if line then line.Visible = false end
+        end
     end
 end
 
@@ -325,6 +326,7 @@ local function updateESP()
     local camera = workspace.CurrentCamera
     if not camera then return end
     local config = Pride.Config or {}
+
     local localChar = LocalPlayer.Character
     local localRoot = localChar and localChar:FindFirstChild("HumanoidRootPart")
 
@@ -352,22 +354,27 @@ local function updateESP()
                         local textSize = math.max(9, math.floor(13 * scale))
                         local frameH = math.max(16, math.floor(22 * scale))
                         local padPx = math.max(3, math.floor(5 * scale))
+
                         entry.distText.TextSize = textSize
                         entry.distFrame.Size = UDim2.new(0, 0, 0, frameH)
                         entry.distPad.PaddingLeft = UDim.new(0, padPx)
                         entry.distPad.PaddingRight = UDim.new(0, padPx)
+
                         entry.nameText.TextSize = textSize
                         entry.nameFrame.Size = UDim2.new(0, 0, 0, frameH)
                         entry.namePad.PaddingLeft = UDim.new(0, padPx)
                         entry.namePad.PaddingRight = UDim.new(0, padPx)
+
                         entry.hpText.TextSize = textSize
                         entry.hpFrame.Size = UDim2.new(0, 0, 0, frameH)
                         entry.hpPad.PaddingLeft = UDim.new(0, padPx)
                         entry.hpPad.PaddingRight = UDim.new(0, padPx)
+
                         entry.standText.TextSize = textSize
                         entry.standFrame.Size = UDim2.new(0, 0, 0, frameH - 2)
                         entry.standPad.PaddingLeft = UDim.new(0, padPx)
                         entry.standPad.PaddingRight = UDim.new(0, padPx)
+
                         entry.specText.TextSize = textSize
                         entry.specFrame.Size = UDim2.new(0, 0, 0, frameH - 2)
                         entry.specPad.PaddingLeft = UDim.new(0, padPx)
@@ -377,7 +384,9 @@ local function updateESP()
                     local skillMax = getSkillMaxHP(player)
                     local baseMax = humanoid.MaxHealth
                     local ratio = 0
-                    if baseMax > 0 then ratio = humanoid.Health / baseMax end
+                    if baseMax > 0 then
+                        ratio = humanoid.Health / baseMax
+                    end
                     local scaledHP = math.clamp(math.ceil(ratio * skillMax), 0, skillMax)
 
                     entry.distText.Text = string.format("%dm", math.floor(dist))
@@ -392,9 +401,9 @@ local function updateESP()
                     entry.topRow.Visible = true
                     entry.bottomRow.Visible = true
 
+                    entry.hpFrame.Visible = config.ESP_ShowHP ~= false
                     entry.standFrame.Visible = config.ESP_ShowStand ~= false
                     entry.specFrame.Visible = config.ESP_ShowSpec ~= false
-                    entry.hpFrame.Visible = config.ESP_ShowHP ~= false
 
                     if config.ESP_Skeleton then
                         updateSkeleton(player, entry, character, camera)

@@ -137,6 +137,31 @@ local function waitForPickup(item, timeout)
     return false
 end
 
+local function tryFirePrompt(item)
+    local prox = Pride.Utils.GetItemProximityPrompt(item)
+    if not prox then return false end
+    local ok = false
+    for attempt = 1, 3 do
+        if not enabled then break end
+        if not prox.Parent then break end
+        if not Pride.Utils.IsItemAvailable(item) then return true end
+        pcall(function()
+            if fireproximityprompt then
+                fireproximityprompt(prox)
+                ok = true
+            elseif firesignal and prox.Triggered then
+                firesignal(prox.Triggered)
+                ok = true
+            end
+        end)
+        if ok and waitForPickup(item, 1.5) then
+            return true
+        end
+        task.wait(0.15)
+    end
+    return false
+end
+
 local function startHPMonitor()
     if hpMonitorThread then return end
     hpMonitorThread = task.spawn(function()
@@ -190,16 +215,13 @@ local function autofarmLoop()
                         lockToPosition(entry.pos)
                         local cfg = getAutoCfg()
                         task.wait(cfg.TPSpeed or 1.0)
-                        local prox = Pride.Utils.GetItemProximityPrompt(entry.item)
-                        if prox then
-                            pcall(function() fireproximityprompt(prox) end)
-                        end
-                        local picked = waitForPickup(entry.item, 5)
+                        local picked = tryFirePrompt(entry.item)
                         if picked then
                             totalPicked = totalPicked + 1
                             local itemName = entry.name or entry.item.Name
                             table.insert(pickedItems, itemName)
                             lastPickedItem = itemName
+                            collected = true
                         end
                         currentTarget = nil
                     end

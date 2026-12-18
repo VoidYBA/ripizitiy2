@@ -815,6 +815,8 @@ local ChowderTextures = {
 }
 local chowderActive = false
 local chowderDecals = {}
+local chowderOriginalDecals = {}
+local chowderOriginalParts = {}
 local chowderCurrentTexture = "5837152878"
 
 local function clearChowderDecals()
@@ -826,6 +828,16 @@ local function clearChowderDecals()
         end
     end
     chowderDecals = {}
+    for decal, transp in pairs(chowderOriginalDecals) do
+        if decal and decal.Parent then decal.Transparency = transp end
+    end
+    chowderOriginalDecals = {}
+    for part, data in pairs(chowderOriginalParts) do
+        if part and part.Parent then
+            part.Transparency = data.transparency
+        end
+    end
+    chowderOriginalParts = {}
 end
 
 local function applyChowderToCharacter(char, textureId)
@@ -834,9 +846,21 @@ local function applyChowderToCharacter(char, textureId)
         if part:IsA("BasePart") then
             local existing = part:FindFirstChild("PrideChowderDecal")
             if existing then existing:Destroy() end
+            if not chowderOriginalParts[part] then
+                chowderOriginalParts[part] = { transparency = part.Transparency }
+            end
+            part.Transparency = 0
+            for _, child in ipairs(part:GetChildren()) do
+                if (child:IsA("Decal") or child:IsA("Texture")) and child.Name ~= "PrideChowderDecal" then
+                    if chowderOriginalDecals[child] == nil then
+                        chowderOriginalDecals[child] = child.Transparency
+                    end
+                    child.Transparency = 1
+                end
+            end
             local decals = {}
             for _, face in ipairs({Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom}) do
-                local d = Instance.new("Decal")
+                local d = Instance.new("Texture")
                 d.Name = "PrideChowderDecal"
                 d.Texture = "rbxassetid://" .. textureId
                 d.Face = face
@@ -889,8 +913,20 @@ table.insert(connections, RunService.Heartbeat:Connect(function()
         for _, part in ipairs(char:GetDescendants()) do
             if part:IsA("BasePart") and not part:FindFirstChild("PrideChowderDecal") then
                 local decals = {}
+                if not chowderOriginalParts[part] then
+                    chowderOriginalParts[part] = { transparency = part.Transparency }
+                end
+                part.Transparency = 0
+                for _, child in ipairs(part:GetChildren()) do
+                    if (child:IsA("Decal") or child:IsA("Texture")) and child.Name ~= "PrideChowderDecal" then
+                        if chowderOriginalDecals[child] == nil then
+                            chowderOriginalDecals[child] = child.Transparency
+                        end
+                        child.Transparency = 1
+                    end
+                end
                 for _, face in ipairs({Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom}) do
-                    local d = Instance.new("Decal")
+                    local d = Instance.new("Texture")
                     d.Name = "PrideChowderDecal"
                     d.Texture = "rbxassetid://" .. chowderCurrentTexture
                     d.Face = face

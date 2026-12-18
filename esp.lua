@@ -13,7 +13,7 @@ local ESP = {
     gui = nil,
     espLayer = nil,
     chams = {},
-    chamsOutline = false,
+    chamsOutline = true,
 }
 Pride.ESP = ESP
 
@@ -32,6 +32,7 @@ local VITALITY_HP = {
 
 local maxHPCache = {}
 local hasDrawing = (type(Drawing) == "table" and type(Drawing.new) == "function")
+local hasCircle = hasDrawing and pcall(function() Drawing.new("Circle"):Remove() end)
 
 local StunAnimIds = {
     ["12583470482"] = true,
@@ -49,6 +50,19 @@ local SKELETON_JOINTS = {
     {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"},
     {"RightLowerLeg", "RightFoot"},
 }
+
+local function getConfig()
+    return Pride.Config or {
+        ESP_Enabled = false,
+        ESP_ShowHP = true,
+        ESP_ShowStand = true,
+        ESP_ShowSpec = true,
+        ESP_Chams = false,
+        ESP_ChamsOutline = true,
+        ESP_StunnedIndicator = true,
+        ESP_Skeleton = true,
+    }
+end
 
 local function addConnection(c)
     table.insert(ESP.connections, c)
@@ -111,17 +125,28 @@ local function buildRootGui()
     ESP.espLayer = espLayer
 end
 
+local function clearSkeletonEntry(entry)
+    if entry.skeletonLines then
+        for _, line in ipairs(entry.skeletonLines) do
+            if line then pcall(function() line:Remove() end) end
+        end
+        entry.skeletonLines = {}
+    end
+    if entry.skeletonPoints then
+        for _, dot in ipairs(entry.skeletonPoints) do
+            if dot then pcall(function() dot:Remove() end) end
+        end
+        entry.skeletonPoints = {}
+    end
+end
+
 local function destroyEntry(player)
     local entry = ESP.entries[player]
     if entry then
         if entry.topRow then entry.topRow:Destroy() end
         if entry.bottomRow then entry.bottomRow:Destroy() end
         if entry.stunFrame then entry.stunFrame:Destroy() end
-        if entry.skeletonLines then
-            for _, line in ipairs(entry.skeletonLines) do
-                if line then pcall(function() line:Remove() end) end
-            end
-        end
+        clearSkeletonEntry(entry)
         ESP.entries[player] = nil
     end
 end
@@ -129,7 +154,7 @@ end
 local function createEntry(player)
     destroyEntry(player)
     if not ESP.espLayer then buildRootGui() end
-    local entry = { player = player, lastScale = -1 }
+    local entry = { player = player, lastScale = -1, dead = false }
 
     local topRow = Instance.new("Frame")
     topRow.BackgroundTransparency = 1
@@ -209,6 +234,7 @@ local function createEntry(player)
     entry.stunFrame = stunFrame
 
     entry.skeletonLines = {}
+    entry.skeletonPoints = {}
     ESP.entries[player] = entry
     return entry
 end
@@ -287,11 +313,30 @@ end
 local function createSkeletonLine()
     if not hasDrawing then return nil end
     local line = Drawing.new("Line")
-    line.Color = Color3.fromRGB(255, 255, 255)
+    line.Color = Color3.fromRGB(255, 40, 40)
     line.Thickness = 1.5
     line.Transparency = 1
     line.Visible = false
     return line
+end
+
+local function createSkeletonDot()
+    if not hasDrawing then return nil end
+    local dot
+    if hasCircle then
+        dot = Drawing.new("Circle")
+        dot.Radius = 1
+        dot.Filled = true
+    else
+        dot = Drawing.new("Square")
+        dot.Size = Vector2.new(2, 2)
+        dot.Filled = true
+    end
+    dot.Color = Color3.fromRGB(255, 40, 40)
+    dot.Thickness = 1
+    dot.Transparency = 1
+    dot.Visible = false
+    return dot
 end
 
 local function updateSkeleton(player, entry, character, camera)
@@ -324,6 +369,33 @@ local function updateSkeleton(player, entry, character, camera)
             end
         end
     end
+
+    local boneNames = {"Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"}
+    for i, boneName in ipairs(boneNames) do
+        local pos = bones[boneName]
+        local dot = entry.skeletonPoints[i]
+        if not dot then
+            dot = createSkeletonDot()
+            entry.skeletonPoints[i] = dot
+        end
+        if dot then
+            if pos then
+                local screenPos, onScreen = camera:WorldToViewportPoint(pos)
+                if onScreen then
+                    if dot.Center then
+                        dot.Center = Vector2.new(screenPos.X, screenPos.Y)
+                    else
+                        dot.Position = Vector2.new(screenPos.X - 1, screenPos.Y - 1)
+                    end
+                    dot.Visible = true
+                else
+                    dot.Visible = false
+                end
+            else
+                dot.Visible = false
+            end
+        end
+    end
 end
 
 local function hideEntry(entry)
@@ -335,6 +407,11 @@ local function hideEntry(entry)
     if entry.skeletonLines then
         for _, line in ipairs(entry.skeletonLines) do
             if line then line.Visible = false end
+        end
+    end
+    if entry.skeletonPoints then
+        for _, dot in ipairs(entry.skeletonPoints) do
+            if dot then dot.Visible = false end
         end
     end
 end
@@ -381,7 +458,7 @@ end
 local function updateESP()
     local camera = workspace.CurrentCamera
     if not camera then return end
-    local config = Pride.Config or {}
+    local config = getConfig()
 
     local localChar = LocalPlayer.Character
     local localRoot = localChar and localChar:FindFirstChild("HumanoidRootPart")
@@ -395,8 +472,15 @@ local function updateESP()
             local root = character and character:FindFirstChild("HumanoidRootPart")
             local humanoid = character and character:FindFirstChildOfClass("Humanoid")
             if not character or not head or not root or not humanoid or humanoid.Health <= 0 then
+                if not entry.dead and humanoid and humanoid.Health <= 0 then
+                    entry.dead = true
+                end
                 hideEntry(entry)
             else
+                if entry.dead then
+                    entry.dead = false
+                    clearSkeletonEntry(entry)
+                end
                 local headScreen, onScreenTop = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
                 local feetScreen, onScreenBottom = camera:WorldToViewportPoint(root.Position - Vector3.new(0, 3, 0))
                 if not onScreenTop or not onScreenBottom then
@@ -464,7 +548,7 @@ local function updateESP()
                     if config.ESP_StunnedIndicator then
                         local stunned = checkStunned(player)
                         entry.stunFrame.Visible = true
-                        entry.stunFrame.Position = UDim2.new(0, centerX, 0, headScreen.Y - 18)
+                        entry.stunFrame.Position = UDim2.new(0, centerX, 0, headScreen.Y - 42)
                         entry.stunFrame.BackgroundColor3 = stunned and Color3.fromRGB(255, 0, 0) or Color3.fromRGB(0, 255, 0)
                     else
                         entry.stunFrame.Visible = false
@@ -475,6 +559,9 @@ local function updateESP()
                     else
                         for _, line in ipairs(entry.skeletonLines) do
                             if line then line.Visible = false end
+                        end
+                        for _, dot in ipairs(entry.skeletonPoints) do
+                            if dot then dot.Visible = false end
                         end
                     end
 
@@ -510,9 +597,15 @@ local function setupPlayer(player)
     if player == LocalPlayer then return end
     if ESP.entries[player] then return end
     createEntry(player)
-    addConnection(player.CharacterAdded:Connect(function()
+    addConnection(player.CharacterAdded:Connect(function(char)
         task.wait(0.2)
-        createEntry(player)
+        local entry = ESP.entries[player]
+        if entry then
+            entry.dead = false
+            clearSkeletonEntry(entry)
+        else
+            createEntry(player)
+        end
     end))
 end
 

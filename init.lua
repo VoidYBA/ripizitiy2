@@ -795,8 +795,9 @@ Pride.Finishers = loadModule("finishers")
 Pride.Emotes = loadModule("emotes")
 Pride.StandPilot = loadModule("pilot")
 
-if Pride.ESP and Pride.ESP.Set then
-    Pride.ESP.Set(config.ESP_Enabled)
+if Pride.ESP then
+    if Pride.ESP.Start then Pride.ESP.Start() end
+    if Pride.ESP.Set then Pride.ESP.Set(config.ESP_Enabled) end
 end
 
 local PlayerTab = Window:Tab({ Title = "Player 🏃", Icon = "user" })

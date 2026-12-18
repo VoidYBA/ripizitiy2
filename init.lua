@@ -814,20 +814,23 @@ local ChowderTextures = {
     { name = "Nurik",   id = "8301494574" },
 }
 local chowderActive = false
-local chowderDecals = {}
+local chowderSurfaces = {}
 local chowderOriginalDecals = {}
 local chowderOriginalParts = {}
 local chowderCurrentTexture = "5837152878"
+local chowderTileSize = 128
+local chowderTexSize = 1024
+local chowderFaces = {Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom}
 
-local function clearChowderDecals()
-    for part, decals in pairs(chowderDecals) do
+local function clearChowder()
+    for part, guis in pairs(chowderSurfaces) do
         if part and part.Parent then
-            for _, d in ipairs(decals) do
-                if d and d.Parent then d:Destroy() end
+            for _, gui in ipairs(guis) do
+                if gui and gui.Parent then gui:Destroy() end
             end
         end
     end
-    chowderDecals = {}
+    chowderSurfaces = {}
     for decal, transp in pairs(chowderOriginalDecals) do
         if decal and decal.Parent then decal.Transparency = transp end
     end
@@ -835,50 +838,103 @@ local function clearChowderDecals()
     for part, data in pairs(chowderOriginalParts) do
         if part and part.Parent then
             part.Transparency = data.transparency
+            part.Color = data.color
         end
     end
     chowderOriginalParts = {}
+end
+
+local function createChowderForPart(part, textureId)
+    local guis = {}
+    for _, face in ipairs(chowderFaces) do
+        local sg = Instance.new("SurfaceGui")
+        sg.Name = "PrideChowderSG"
+        sg.Face = face
+        sg.AlwaysOnTop = true
+        sg.LightInfluence = 0
+        sg.Brightness = 1
+        sg.PixelsPerStud = 64
+        sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+        sg.Parent = part
+        local il = Instance.new("ImageLabel")
+        il.Name = "PrideChowderImg"
+        il.BackgroundTransparency = 1
+        il.Size = UDim2.new(1, 0, 1, 0)
+        il.Image = "rbxassetid://" .. textureId
+        il.ScaleType = Enum.ScaleType.Tile
+        il.TileSize = UDim2.new(0, chowderTileSize, 0, chowderTileSize)
+        il.ImageRectSize = Vector2.new(chowderTexSize, chowderTexSize)
+        il.ImageRectOffset = Vector2.new(0, 0)
+        il.Parent = sg
+        table.insert(guis, sg)
+    end
+    return guis
 end
 
 local function applyChowderToCharacter(char, textureId)
     if not char then return end
     for _, part in ipairs(char:GetDescendants()) do
         if part:IsA("BasePart") then
-            local existing = part:FindFirstChild("PrideChowderDecal")
-            if existing then existing:Destroy() end
             if not chowderOriginalParts[part] then
-                chowderOriginalParts[part] = { transparency = part.Transparency }
+                chowderOriginalParts[part] = { transparency = part.Transparency, color = part.Color }
             end
             part.Transparency = 0
             for _, child in ipairs(part:GetChildren()) do
-                if (child:IsA("Decal") or child:IsA("Texture")) and child.Name ~= "PrideChowderDecal" then
+                if (child:IsA("Decal") or child:IsA("Texture")) and child.Name ~= "PrideChowderSG" then
                     if chowderOriginalDecals[child] == nil then
                         chowderOriginalDecals[child] = child.Transparency
                     end
                     child.Transparency = 1
                 end
             end
-            local decals = {}
-            for _, face in ipairs({Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom}) do
-                local d = Instance.new("Texture")
-                d.Name = "PrideChowderDecal"
-                d.Texture = "rbxassetid://" .. textureId
-                d.Face = face
-                d.Transparency = 0
-                d.Parent = part
-                table.insert(decals, d)
+            local existing = part:FindFirstChild("PrideChowderSG")
+            if existing then
+                for _, c in ipairs(part:GetChildren()) do
+                    if c.Name == "PrideChowderSG" then c:Destroy() end
+                end
             end
-            chowderDecals[part] = decals
+            chowderSurfaces[part] = createChowderForPart(part, textureId)
         end
     end
 end
 
 local function refreshChowder()
-    clearChowderDecals()
+    clearChowder()
     if not chowderActive then return end
     local char = player.Character
     if not char then return end
     applyChowderToCharacter(char, chowderCurrentTexture)
+end
+
+local function updateChowderScreenSpace()
+    local camera = Workspace.CurrentCamera
+    if not camera then return end
+    local vp = camera.ViewportSize
+    if vp.X <= 0 or vp.Y <= 0 then return end
+    for part, guis in pairs(chowderSurfaces) do
+        if part and part.Parent then
+            local pos, onScreen = camera:WorldToViewportPoint(part.Position)
+            if onScreen then
+                local ox = (pos.X % chowderTileSize)
+                local oy = (pos.Y % chowderTileSize)
+                for _, sg in ipairs(guis) do
+                    if sg and sg.Parent then
+                        local il = sg:FindFirstChild("PrideChowderImg")
+                        if il then
+                            il.ImageRectOffset = Vector2.new(ox, oy)
+                        end
+                    end
+                end
+            else
+                for _, sg in ipairs(guis) do
+                    if sg and sg.Parent then
+                        local il = sg:FindFirstChild("PrideChowderImg")
+                        if il then il.ImageRectOffset = Vector2.new(0, 0) end
+                    end
+                end
+            end
+        end
+    end
 end
 
 local ChowderSection = VisualsTab:Section({ Title = "Chowder Effect" })
@@ -906,35 +962,31 @@ player.CharacterAdded:Connect(function(char)
     if chowderActive then refreshChowder() end
 end)
 
+table.insert(connections, RunService.RenderStepped:Connect(function()
+    if chowderActive then
+        pcall(updateChowderScreenSpace)
+    end
+end))
+
 table.insert(connections, RunService.Heartbeat:Connect(function()
     if not chowderActive then return end
     local char = player.Character
     if char then
         for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") and not part:FindFirstChild("PrideChowderDecal") then
-                local decals = {}
+            if part:IsA("BasePart") and not chowderSurfaces[part] then
                 if not chowderOriginalParts[part] then
-                    chowderOriginalParts[part] = { transparency = part.Transparency }
+                    chowderOriginalParts[part] = { transparency = part.Transparency, color = part.Color }
                 end
                 part.Transparency = 0
                 for _, child in ipairs(part:GetChildren()) do
-                    if (child:IsA("Decal") or child:IsA("Texture")) and child.Name ~= "PrideChowderDecal" then
+                    if (child:IsA("Decal") or child:IsA("Texture")) and child.Name ~= "PrideChowderSG" then
                         if chowderOriginalDecals[child] == nil then
                             chowderOriginalDecals[child] = child.Transparency
                         end
                         child.Transparency = 1
                     end
                 end
-                for _, face in ipairs({Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom}) do
-                    local d = Instance.new("Texture")
-                    d.Name = "PrideChowderDecal"
-                    d.Texture = "rbxassetid://" .. chowderCurrentTexture
-                    d.Face = face
-                    d.Transparency = 0
-                    d.Parent = part
-                    table.insert(decals, d)
-                end
-                chowderDecals[part] = decals
+                chowderSurfaces[part] = createChowderForPart(part, chowderCurrentTexture)
             end
         end
     end

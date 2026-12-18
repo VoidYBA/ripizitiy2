@@ -72,6 +72,7 @@ local config = {
     ESP_Chams = false,
     ESP_ChamsOutline = true,
     ESP_StunnedIndicator = true,
+    ESP_Skeleton = false,
     HideNick_Enabled = false,
     HideNick_Text = "Pride Hub",
     Watermark_Enabled = true,
@@ -794,6 +795,10 @@ Pride.Finishers = loadModule("finishers")
 Pride.Emotes = loadModule("emotes")
 Pride.StandPilot = loadModule("pilot")
 
+if Pride.ESP and Pride.ESP.Set then
+    Pride.ESP.Set(config.ESP_Enabled)
+end
+
 local PlayerTab = Window:Tab({ Title = "Player 🏃", Icon = "user" })
 local ModifiersTab = Window:Tab({ Title = "Modifiers ✨", Icon = "sparkles" })
 local VisualsTab = Window:Tab({ Title = "Visuals 👁", Icon = "eye" })
@@ -1021,7 +1026,7 @@ ModSection4:Slider({ Title = "Idle Time", Min = 0, Max = 10, Step = 1, Default =
 local VisSection1 = VisualsTab:Section({ Title = "Player ESP" })
 VisSection1:Toggle({ Title = "Enable ESP", Value = config.ESP_Enabled, Callback = function(v)
     config.ESP_Enabled = v
-    if not v and Pride.ESP then Pride.ESP.ClearAll() end
+    if Pride.ESP and Pride.ESP.Set then Pride.ESP.Set(v) end
     saveConfig()
 end })
 VisSection1:Toggle({ Title = "Show HP", Value = config.ESP_ShowHP, Callback = function(v) config.ESP_ShowHP = v saveConfig() end })
@@ -1031,7 +1036,11 @@ VisSection1:Toggle({ Title = "Stunned Indicator", Value = config.ESP_StunnedIndi
 VisSection1:Toggle({ Title = "Chams", Value = config.ESP_Chams, Callback = function(v) config.ESP_Chams = v saveConfig() end })
 VisSection1:Toggle({ Title = "Chams Outline", Value = config.ESP_ChamsOutline, Callback = function(v)
     config.ESP_ChamsOutline = v
-    if Pride.ESP then Pride.ESP.SetChamsOutline(v) end
+    if Pride.ESP and Pride.ESP.SetChamsOutline then Pride.ESP.SetChamsOutline(v) end
+    saveConfig()
+end })
+VisSection1:Toggle({ Title = "Skeleton ESP", Value = config.ESP_Skeleton, Callback = function(v)
+    config.ESP_Skeleton = v
     saveConfig()
 end })
 VisSection1:Toggle({ Title = "Enable Tracker", Value = config.Tracker_Enabled, Callback = function(v) config.Tracker_Enabled = v saveConfig() end })
@@ -1359,12 +1368,6 @@ end)
 
 task.spawn(function()
     while task.wait(1) do
-        if config.ESP_Enabled and Pride.ESP then
-            for _, p in ipairs(Players:GetPlayers()) do Pride.ESP.Update(p) end
-            Pride.ESP.UpdateText()
-        elseif Pride.ESP then
-            for _, p in ipairs(Players:GetPlayers()) do Pride.ESP.Update(p) end
-        end
         if config.HideNick_Enabled then hideNick() end
     end
 end)
@@ -1851,7 +1854,9 @@ _G.PrideHubUnload = function()
     if Pride.ThreeDOff then Pride.ThreeDOff.Cleanup() end
     if Pride.SFE then Pride.SFE.Clear() end
     if Pride.Barrage then Pride.Barrage.Reset() end
-    if Pride.ESP then Pride.ESP.ClearAll() end
+    if Pride.ESP then
+        if Pride.ESP.Cleanup then Pride.ESP.Cleanup() elseif Pride.ESP.ClearAll then Pride.ESP.ClearAll() end
+    end
     if Pride.SkinChanger then Pride.SkinChanger.Cleanup() end
     if Pride.Finishers then Pride.Finishers.Cleanup() end
     if Pride.Emotes then Pride.Emotes.Cleanup() end
@@ -1878,5 +1883,8 @@ _G.VoidYBAFarm = {
         if Pride.Finishers then Pride.Finishers.Cleanup() end
         if Pride.Emotes then Pride.Emotes.Cleanup() end
         if Pride.StandPilot then Pride.StandPilot.Cleanup() end
+        if Pride.ESP then
+            if Pride.ESP.Cleanup then Pride.ESP.Cleanup() elseif Pride.ESP.ClearAll then Pride.ESP.ClearAll() end
+        end
     end
 }

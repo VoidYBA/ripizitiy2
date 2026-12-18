@@ -1221,7 +1221,7 @@ end })
 
 local chowderDropdown = ChowderSection:Dropdown({
     Title = "Texture",
-    Values = {},
+    Values = {"Cosmic", "YBA", "Rainbow", "Nurik"},
     Default = "Cosmic",
     Callback = function(selected)
         for _, t in ipairs(ChowderTextures) do
@@ -1233,7 +1233,6 @@ local chowderDropdown = ChowderSection:Dropdown({
         end
     end,
 })
-pcall(function() chowderDropdown:Refresh({"Cosmic", "YBA", "Rainbow", "Nurik"}, true) end)
 
 player.CharacterAdded:Connect(function(char)
     task.wait(0.3)
@@ -1949,7 +1948,6 @@ _G.PrideHubUnload = function()
         if data.ad then data.ad:Destroy() end
         if data.bb then data.bb:Destroy() end
     end
-    clearChowderDecals()
     for _, data in ipairs(oldBoxingTracks) do pcall(function() data.track:Stop() end) end
     oldBoxingTracks = {}
     if Pride.AutoFarm then Pride.AutoFarm.Cleanup() end
@@ -1968,6 +1966,7 @@ _G.PrideHubUnload = function()
     if noclipConnection then pcall(function() noclipConnection:Disconnect() end) end
     if infJumpConn then pcall(function() infJumpConn:Disconnect() end) end
     if aspectConn then pcall(function() aspectConn:Disconnect() end) end
+    pcall(clearChowderDecals)
 end
 
 local function applyFPSCap(cap)
@@ -1990,5 +1989,6 @@ _G.VoidYBAFarm = {
         if Pride.ESP then
             if Pride.ESP.Cleanup then Pride.ESP.Cleanup() elseif Pride.ESP.ClearAll then Pride.ESP.ClearAll() end
         end
-    end
+        pcall(clearChowderDecals)
+    end,
 }

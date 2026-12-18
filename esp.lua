@@ -313,7 +313,6 @@ end
 local function createSkeletonLine()
     if not hasDrawing then return nil end
     local line = Drawing.new("Line")
-    line.Color = Color3.fromRGB(255, 40, 40)
     line.Thickness = 1.5
     line.Transparency = 1
     line.Visible = false

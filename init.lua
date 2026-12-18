@@ -1949,6 +1949,7 @@ _G.PrideHubUnload = function()
         if data.ad then data.ad:Destroy() end
         if data.bb then data.bb:Destroy() end
     end
+    clearChowderDecals()
     for _, data in ipairs(oldBoxingTracks) do pcall(function() data.track:Stop() end) end
     oldBoxingTracks = {}
     if Pride.AutoFarm then Pride.AutoFarm.Cleanup() end

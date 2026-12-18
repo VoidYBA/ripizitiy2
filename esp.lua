@@ -1,240 +1,36 @@
 Pride = Pride or {}
 Pride.ESP = {}
+Pride.ESP.Players = {}
+Pride.ESP.Chams = {}
+Pride.ESP.Skeletons = {}
 
-task.wait(0.15)
+local ESP = Pride.ESP.Players
+local Chams = Pride.ESP.Chams
+local Skeletons = Pride.ESP.Skeletons
 
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local CoreGui = game:GetService("CoreGui")
-local LocalPlayer = Players.LocalPlayer
-
-local ESP = {
-    enabled = false,
-    connections = {},
-    entries = {},
-    gui = nil,
-    espLayer = nil,
-    chams = {},
-}
-Pride.ESP = ESP
-
-local VITALITY_HP = {
-    ["Vitality I"] = 115,
-    ["Vitality II"] = 130,
-    ["Vitality III"] = 145,
-    ["Vitality IV"] = 160,
-    ["Vitality V"] = 175,
-    ["Vitality VI"] = 190,
-    ["Vitality VII"] = 205,
-    ["Vitality VIII"] = 220,
-    ["Vitality IX"] = 235,
-    ["Vitality X"] = 250,
+local StunAnimIds = {
+    ["12583470482"] = true,
+    ["11887114574"] = true,
 }
 
-local maxHPCache = {}
 local hasDrawing = (type(Drawing) == "table" and type(Drawing.new) == "function")
 
-local function addConnection(c)
-    table.insert(ESP.connections, c)
-    return c
-end
+local SKELETON_JOINTS = {
+    {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
+    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
+    {"LeftLowerArm", "LeftHand"},
+    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"},
+    {"RightLowerArm", "RightHand"},
+    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"},
+    {"LeftLowerLeg", "LeftFoot"},
+    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"},
+    {"RightLowerLeg", "RightFoot"},
+}
 
-local function makePill(parent, radius)
-    local f = Instance.new("Frame")
-    f.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
-    f.BackgroundTransparency = 0.15
-    f.BorderSizePixel = 0
-    f.AutomaticSize = Enum.AutomaticSize.X
-    f.Parent = parent
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius or 4)
-    c.Parent = f
-    return f
-end
-
-local function makeLabel(parent, text, color)
-    local l = Instance.new("TextLabel")
-    l.BackgroundTransparency = 1
-    l.Text = text
-    l.TextColor3 = color or Color3.fromRGB(255, 255, 255)
-    l.Font = Enum.Font.Gotham
-    l.TextSize = 13
-    l.TextXAlignment = Enum.TextXAlignment.Center
-    l.TextYAlignment = Enum.TextYAlignment.Center
-    l.Size = UDim2.new(1, 0, 1, 0)
-    l.Parent = parent
-    return l
-end
-
-local function makePad(frame, px)
-    local p = Instance.new("UIPadding")
-    p.PaddingLeft = UDim.new(0, px)
-    p.PaddingRight = UDim.new(0, px)
-    p.Parent = frame
-    return p
-end
-
-local function buildRootGui()
-    if ESP.gui and ESP.gui.Parent then return end
-    local screenGui = Instance.new("ScreenGui")
-    screenGui.Name = "PrideESP"
-    screenGui.ResetOnSpawn = false
-    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    screenGui.IgnoreGuiInset = true
-    local ok = pcall(function() screenGui.Parent = CoreGui end)
-    if not ok or not screenGui.Parent then
-        pcall(function() screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end)
-    end
-    ESP.gui = screenGui
-
-    local espLayer = Instance.new("Frame")
-    espLayer.Name = "ESPLayer"
-    espLayer.BackgroundTransparency = 1
-    espLayer.Size = UDim2.new(1, 0, 1, 0)
-    espLayer.Parent = screenGui
-    ESP.espLayer = espLayer
-end
-
-local function destroyEntry(player)
-    local entry = ESP.entries[player]
-    if entry then
-        if entry.topRow then entry.topRow:Destroy() end
-        if entry.bottomRow then entry.bottomRow:Destroy() end
-        if entry.skeletonLines then
-            for _, line in ipairs(entry.skeletonLines) do
-                if line then pcall(function() line:Remove() end) end
-            end
-        end
-        ESP.entries[player] = nil
-    end
-end
-
-local function createEntry(player)
-    destroyEntry(player)
-    if not ESP.espLayer then buildRootGui() end
-    local entry = { player = player, lastScale = -1 }
-
-    local topRow = Instance.new("Frame")
-    topRow.BackgroundTransparency = 1
-    topRow.Size = UDim2.new(0, 0, 0, 22)
-    topRow.AutomaticSize = Enum.AutomaticSize.X
-    topRow.Position = UDim2.new(0.5, 0, 0.5, 0)
-    topRow.AnchorPoint = Vector2.new(0.5, 1)
-    topRow.Parent = ESP.espLayer
-    topRow.Visible = false
-    entry.topRow = topRow
-
-    local topLayout = Instance.new("UIListLayout")
-    topLayout.FillDirection = Enum.FillDirection.Horizontal
-    topLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-    topLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-    topLayout.Padding = UDim.new(0, 2)
-    topLayout.Parent = topRow
-
-    local distFrame = makePill(topRow, 4)
-    distFrame.Size = UDim2.new(0, 0, 0, 22)
-    entry.distPad = makePad(distFrame, 5)
-    entry.distFrame = distFrame
-    entry.distText = makeLabel(distFrame, "", Color3.fromRGB(255, 255, 255))
-
-    local nameFrame = makePill(topRow, 4)
-    nameFrame.Size = UDim2.new(0, 0, 0, 22)
-    entry.namePad = makePad(nameFrame, 5)
-    entry.nameFrame = nameFrame
-    entry.nameText = makeLabel(nameFrame, "", Color3.fromRGB(255, 255, 255))
-
-    local hpFrame = makePill(topRow, 4)
-    hpFrame.Size = UDim2.new(0, 0, 0, 22)
-    entry.hpPad = makePad(hpFrame, 5)
-    entry.hpFrame = hpFrame
-    entry.hpText = makeLabel(hpFrame, "", Color3.fromRGB(255, 255, 255))
-
-    local bottomRow = Instance.new("Frame")
-    bottomRow.BackgroundTransparency = 1
-    bottomRow.Size = UDim2.new(0, 0, 0, 20)
-    bottomRow.AutomaticSize = Enum.AutomaticSize.X
-    bottomRow.Position = UDim2.new(0.5, 0, 0.5, 0)
-    bottomRow.AnchorPoint = Vector2.new(0.5, 0)
-    bottomRow.Parent = ESP.espLayer
-    bottomRow.Visible = false
-    entry.bottomRow = bottomRow
-
-    local bottomLayout = Instance.new("UIListLayout")
-    bottomLayout.FillDirection = Enum.FillDirection.Horizontal
-    bottomLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-    bottomLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-    bottomLayout.Padding = UDim.new(0, 2)
-    bottomLayout.Parent = bottomRow
-
-    local standFrame = makePill(bottomRow, 4)
-    standFrame.Size = UDim2.new(0, 0, 0, 20)
-    entry.standPad = makePad(standFrame, 5)
-    entry.standFrame = standFrame
-    entry.standText = makeLabel(standFrame, "", Color3.fromRGB(255, 255, 255))
-
-    local specFrame = makePill(bottomRow, 4)
-    specFrame.Size = UDim2.new(0, 0, 0, 20)
-    entry.specPad = makePad(specFrame, 5)
-    entry.specFrame = specFrame
-    entry.specText = makeLabel(specFrame, "", Color3.fromRGB(255, 255, 255))
-
-    entry.skeletonLines = {}
-    ESP.entries[player] = entry
-    return entry
-end
-
-local function getStandName(player)
-    local stats = player:FindFirstChild("PlayerStats")
-    if stats then
-        local stand = stats:FindFirstChild("Stand")
-        if stand then return tostring(stand.Value) end
-    end
-    return "No Stand"
-end
-
-local function getSpecName(player)
-    local stats = player:FindFirstChild("PlayerStats")
-    if stats then
-        local spec = stats:FindFirstChild("Spec")
-        if spec then return tostring(spec.Value) end
-    end
-    return "No Spec"
-end
-
-local function getSkillMaxHP(player)
-    local now = tick()
-    local cached = maxHPCache[player]
-    if cached and (now - cached.time) < 1 then
-        return cached.value
-    end
-
-    local maxHP = 100
-    local tree = player:FindFirstChild("CharacterSkillTree")
-    if tree then
-        for skillName, hpValue in pairs(VITALITY_HP) do
-            local v = tree:FindFirstChild(skillName)
-            if v and v:IsA("BoolValue") and v.Value then
-                if hpValue > maxHP then
-                    maxHP = hpValue
-                end
-            end
-        end
-    end
-
-    maxHPCache[player] = { value = maxHP, time = now }
-    return maxHP
-end
-
-local function getDistance(character, localRoot)
-    local root = character:FindFirstChild("HumanoidRootPart")
-    if not root or not localRoot then return 0 end
-    return (root.Position - localRoot.Position).Magnitude
-end
-
-local function getBonePositions(character)
+local function getBonePositions(char)
     local bones = {}
     local function get(name)
-        local part = character:FindFirstChild(name)
+        local part = char:FindFirstChild(name)
         if part and part:IsA("BasePart") then return part.Position end
         return nil
     end
@@ -256,18 +52,6 @@ local function getBonePositions(character)
     return bones
 end
 
-local SKELETON_JOINTS = {
-    {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
-    {"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"},
-    {"LeftLowerArm", "LeftHand"},
-    {"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"},
-    {"RightLowerArm", "RightHand"},
-    {"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"},
-    {"LeftLowerLeg", "LeftFoot"},
-    {"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"},
-    {"RightLowerLeg", "RightFoot"},
-}
-
 local function createSkeletonLine()
     if not hasDrawing then return nil end
     local line = Drawing.new("Line")
@@ -278,19 +62,23 @@ local function createSkeletonLine()
     return line
 end
 
-local function updateSkeleton(player, entry, character, camera)
+local function updateSkeleton(p, char)
     if not hasDrawing then return end
-    local bones = getBonePositions(character)
-    local lineIndex = 0
+    if not Skeletons[p] then Skeletons[p] = {} end
+    local lines = Skeletons[p]
+    local camera = workspace.CurrentCamera
+    if not camera then return end
+    local bones = getBonePositions(char)
+    local idx = 0
     for _, joint in ipairs(SKELETON_JOINTS) do
         local a, b = joint[1], joint[2]
         local posA = bones[a]
         local posB = bones[b]
-        lineIndex = lineIndex + 1
-        local line = entry.skeletonLines[lineIndex]
+        idx = idx + 1
+        local line = lines[idx]
         if not line then
             line = createSkeletonLine()
-            entry.skeletonLines[lineIndex] = line
+            lines[idx] = line
         end
         if line then
             if posA and posB then
@@ -310,223 +98,195 @@ local function updateSkeleton(player, entry, character, camera)
     end
 end
 
-local function hideEntry(entry)
-    if entry.topRow and entry.topRow.Visible then
-        entry.topRow.Visible = false
-        entry.bottomRow.Visible = false
-    end
-    if entry.skeletonLines then
-        for _, line in ipairs(entry.skeletonLines) do
+local function hideSkeleton(p)
+    if Skeletons[p] then
+        for _, line in ipairs(Skeletons[p]) do
             if line then line.Visible = false end
         end
     end
 end
 
-local function updateESP()
-    local camera = workspace.CurrentCamera
-    if not camera then return end
-    local config = Pride.Config or {}
-
-    local localChar = LocalPlayer.Character
-    local localRoot = localChar and localChar:FindFirstChild("HumanoidRootPart")
-
-    for player, entry in pairs(ESP.entries) do
-        if player == LocalPlayer or not ESP.enabled or not config.ESP_Enabled then
-            hideEntry(entry)
-        else
-            local character = player.Character
-            local head = character and character:FindFirstChild("Head")
-            local root = character and character:FindFirstChild("HumanoidRootPart")
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-            if not character or not head or not root or not humanoid or humanoid.Health <= 0 then
-                hideEntry(entry)
-            else
-                local headScreen, onScreenTop = camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
-                local feetScreen, onScreenBottom = camera:WorldToViewportPoint(root.Position - Vector3.new(0, 3, 0))
-                if not onScreenTop or not onScreenBottom then
-                    hideEntry(entry)
-                else
-                    local dist = getDistance(character, localRoot)
-                    local scale = math.clamp(1 - (dist - 100) / 1500, 0.55, 1)
-
-                    if math.abs(scale - entry.lastScale) > 0.01 then
-                        entry.lastScale = scale
-                        local textSize = math.max(9, math.floor(13 * scale))
-                        local frameH = math.max(16, math.floor(22 * scale))
-                        local padPx = math.max(3, math.floor(5 * scale))
-
-                        entry.distText.TextSize = textSize
-                        entry.distFrame.Size = UDim2.new(0, 0, 0, frameH)
-                        entry.distPad.PaddingLeft = UDim.new(0, padPx)
-                        entry.distPad.PaddingRight = UDim.new(0, padPx)
-
-                        entry.nameText.TextSize = textSize
-                        entry.nameFrame.Size = UDim2.new(0, 0, 0, frameH)
-                        entry.namePad.PaddingLeft = UDim.new(0, padPx)
-                        entry.namePad.PaddingRight = UDim.new(0, padPx)
-
-                        entry.hpText.TextSize = textSize
-                        entry.hpFrame.Size = UDim2.new(0, 0, 0, frameH)
-                        entry.hpPad.PaddingLeft = UDim.new(0, padPx)
-                        entry.hpPad.PaddingRight = UDim.new(0, padPx)
-
-                        entry.standText.TextSize = textSize
-                        entry.standFrame.Size = UDim2.new(0, 0, 0, frameH - 2)
-                        entry.standPad.PaddingLeft = UDim.new(0, padPx)
-                        entry.standPad.PaddingRight = UDim.new(0, padPx)
-
-                        entry.specText.TextSize = textSize
-                        entry.specFrame.Size = UDim2.new(0, 0, 0, frameH - 2)
-                        entry.specPad.PaddingLeft = UDim.new(0, padPx)
-                        entry.specPad.PaddingRight = UDim.new(0, padPx)
-                    end
-
-                    local skillMax = getSkillMaxHP(player)
-                    local baseMax = humanoid.MaxHealth
-                    local ratio = 0
-                    if baseMax > 0 then
-                        ratio = humanoid.Health / baseMax
-                    end
-                    local scaledHP = math.clamp(math.ceil(ratio * skillMax), 0, skillMax)
-
-                    entry.distText.Text = string.format("%dm", math.floor(dist))
-                    entry.nameText.Text = player.Name
-                    entry.hpText.Text = string.format("%d/%d", scaledHP, skillMax)
-                    entry.standText.Text = getStandName(player)
-                    entry.specText.Text = getSpecName(player)
-
-                    local centerX = (headScreen.X + feetScreen.X) * 0.5
-                    entry.topRow.Position = UDim2.new(0, centerX, 0, headScreen.Y - 6)
-                    entry.bottomRow.Position = UDim2.new(0, centerX, 0, feetScreen.Y + 6)
-                    entry.topRow.Visible = true
-                    entry.bottomRow.Visible = true
-
-                    entry.hpFrame.Visible = config.ESP_ShowHP ~= false
-                    entry.standFrame.Visible = config.ESP_ShowStand ~= false
-                    entry.specFrame.Visible = config.ESP_ShowSpec ~= false
-
-                    if config.ESP_Skeleton then
-                        updateSkeleton(player, entry, character, camera)
-                    else
-                        for _, line in ipairs(entry.skeletonLines) do
-                            if line then line.Visible = false end
-                        end
-                    end
-
-                    if config.ESP_Chams then
-                        local chamsColor = Color3.fromRGB(255, 0, 0)
-                        for _, part in ipairs(character:GetDescendants()) do
-                            if part:IsA("BasePart") then
-                                if not ESP.chams[part] then
-                                    ESP.chams[part] = { original = part.Color, originalTransparency = part.Transparency }
-                                    part.Color = chamsColor
-                                    part.Transparency = 0
-                                end
-                            end
-                        end
+function Pride.ESP.Update(p)
+    local config = Pride.Config
+    local player = Pride.Player
+    local Workspace = Pride.Workspace
+    if p == player then return end
+    if not config.ESP_Enabled then
+        if ESP[p] then ESP[p]:Destroy() ESP[p] = nil end
+        if Chams[p] then Chams[p]:Destroy() Chams[p] = nil end
+        hideSkeleton(p)
+        return
+    end
+    local char = p.Character
+    if not char then
+        if ESP[p] then ESP[p]:Destroy() ESP[p] = nil end
+        if Chams[p] then Chams[p]:Destroy() Chams[p] = nil end
+        hideSkeleton(p)
+        return
+    end
+    local head = char:FindFirstChild("Head")
+    if not head then return end
+    if not ESP[p] or not ESP[p].Parent then
+        if ESP[p] then ESP[p]:Destroy() end
+        local box = Instance.new("BillboardGui")
+        box.Name = "PrideESP"
+        box.Size = UDim2.new(0, 200, 0, 50)
+        box.StudsOffset = Vector3.new(0, 3, 0)
+        box.AlwaysOnTop = true
+        box.Parent = head
+        local text = Instance.new("TextLabel")
+        text.Size = UDim2.new(1, 0, 1, 0)
+        text.BackgroundTransparency = 1
+        text.Text = ""
+        text.TextColor3 = Color3.new(1, 1, 1)
+        text.TextSize = 14
+        text.Font = Enum.Font.GothamBold
+        text.Parent = box
+        local stunFrame = Instance.new("Frame")
+        stunFrame.Name = "StunIndicator"
+        stunFrame.Size = UDim2.new(0, 20, 0, 20)
+        stunFrame.Position = UDim2.new(0.5, -10, 0.5, -30)
+        stunFrame.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+        stunFrame.Visible = false
+        stunFrame.Parent = box
+        ESP[p] = box
+    end
+    if config.ESP_Chams then
+        if not Chams[p] or not Chams[p].Parent then
+            if Chams[p] then Chams[p]:Destroy() end
+            local hl = Instance.new("Highlight")
+            hl.Parent = char
+            hl.FillColor = Color3.fromRGB(160, 80, 255)
+            hl.FillTransparency = 0.5
+            hl.OutlineTransparency = config.ESP_ChamsOutline and 0 or 1
+            Chams[p] = hl
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    local decal = part:FindFirstChild("PrideChamDecal")
+                    if not decal then
+                        decal = Instance.new("Decal")
+                        decal.Name = "PrideChamDecal"
+                        decal.Texture = "rbxassetid://13297209241"
+                        decal.Face = Enum.NormalId.Front
+                        decal.Parent = part
                     end
                 end
             end
         end
-    end
-
-    if not config.ESP_Chams then
-        for part, data in pairs(ESP.chams) do
-            if part and part.Parent then
-                part.Color = data.original
-                part.Transparency = data.originalTransparency
+    else
+        if Chams[p] then Chams[p]:Destroy() Chams[p] = nil end
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                local d = part:FindFirstChild("PrideChamDecal")
+                if d then d:Destroy() end
             end
-            ESP.chams[part] = nil
+        end
+    end
+    if config.ESP_Skeleton then
+        updateSkeleton(p, char)
+    else
+        hideSkeleton(p)
+    end
+end
+
+function Pride.ESP.UpdateText()
+    local config = Pride.Config
+    local Workspace = Pride.Workspace
+    for p, box in pairs(ESP) do
+        if p.Character then
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+            local txt = box:FindFirstChild("TextLabel")
+            local stunFrame = box:FindFirstChild("StunIndicator")
+            if hum and txt then
+                local s = p.Name
+                if config.ESP_ShowHP and hum.Health > 0 then s = s .. " | HP: " .. math.floor(hum.Health) end
+                local stats = p:FindFirstChild("PlayerStats")
+                if stats then
+                    if config.ESP_ShowStand then
+                        local stand = stats:FindFirstChild("Stand")
+                        if stand and stand.Value ~= "" then s = s .. " | " .. stand.Value end
+                    end
+                    if config.ESP_ShowSpec then
+                        local spec = stats:FindFirstChild("Spec")
+                        if spec and spec.Value ~= "" then s = s .. " | " .. spec.Value end
+                    end
+                end
+                txt.Text = s
+                if config.ESP_StunnedIndicator and stunFrame then
+                    local isStunned = false
+                    local tHum = p.Character:FindFirstChildOfClass("Humanoid")
+                    if tHum then
+                        for _, track in ipairs(tHum:GetPlayingAnimationTracks()) do
+                            local id = tostring(track.Animation.AnimationId)
+                            for stunId, _ in pairs(StunAnimIds) do
+                                if id:find(stunId) then isStunned = true break end
+                            end
+                            if isStunned then break end
+                        end
+                    end
+                    if not isStunned then
+                        local standMorph = p.Character:FindFirstChild("StandMorph")
+                        if not standMorph then
+                            local living = Workspace:FindFirstChild("Living")
+                            if living and living:FindFirstChild(p.Name) then
+                                standMorph = living[p.Name]:FindFirstChild("StandMorph")
+                            end
+                        end
+                        if standMorph then
+                            local sHum = standMorph:FindFirstChildOfClass("Humanoid")
+                            if sHum then
+                                for _, track in ipairs(sHum:GetPlayingAnimationTracks()) do
+                                    local id = tostring(track.Animation.AnimationId)
+                                    for stunId, _ in pairs(StunAnimIds) do
+                                        if id:find(stunId) then isStunned = true break end
+                                    end
+                                    if isStunned then break end
+                                end
+                            end
+                        end
+                    end
+                    stunFrame.Visible = true
+                    stunFrame.BackgroundColor3 = isStunned and Color3.fromRGB(255, 0, 0) or Color3.fromRGB(0, 255, 0)
+                elseif stunFrame then
+                    stunFrame.Visible = false
+                end
+            end
         end
     end
 end
 
-local function setupPlayer(player)
-    if player == LocalPlayer then return end
-    if ESP.entries[player] then return end
-    createEntry(player)
-    addConnection(player.CharacterAdded:Connect(function()
-        task.wait(0.2)
-        createEntry(player)
-    end))
-end
-
-local function setupAllPlayers()
-    for _, player in ipairs(Players:GetPlayers()) do
-        setupPlayer(player)
-    end
-    addConnection(Players.PlayerAdded:Connect(function(player)
-        task.wait(0.1)
-        setupPlayer(player)
-    end))
-    addConnection(Players.PlayerRemoving:Connect(function(player)
-        maxHPCache[player] = nil
-        destroyEntry(player)
-    end))
-end
-
-function Pride.ESP.Enable()
-    buildRootGui()
-    ESP.enabled = true
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and not ESP.entries[player] then
-            setupPlayer(player)
+function Pride.ESP.Clear(p)
+    if ESP[p] then ESP[p]:Destroy() ESP[p] = nil end
+    if Chams[p] then Chams[p]:Destroy() Chams[p] = nil end
+    if Skeletons[p] then
+        for _, line in ipairs(Skeletons[p]) do
+            if line then pcall(function() line:Remove() end) end
         end
+        Skeletons[p] = nil
     end
 end
 
-function Pride.ESP.Disable()
-    ESP.enabled = false
-    for _, entry in pairs(ESP.entries) do
-        hideEntry(entry)
+function Pride.ESP.ClearAll()
+    for p, _ in pairs(ESP) do
+        if ESP[p] then ESP[p]:Destroy() end
+        ESP[p] = nil
     end
-end
-
-function Pride.ESP.Set(state)
-    if state then Pride.ESP.Enable() else Pride.ESP.Disable() end
-end
-
-function Pride.ESP.IsEnabled()
-    return ESP.enabled
+    for p, _ in pairs(Chams) do
+        if Chams[p] then Chams[p]:Destroy() end
+        Chams[p] = nil
+    end
+    for p, lines in pairs(Skeletons) do
+        for _, line in ipairs(lines) do
+            if line then pcall(function() line:Remove() end) end
+        end
+        Skeletons[p] = nil
+    end
 end
 
 function Pride.ESP.SetChamsOutline(v)
-    ESP.chamsOutline = v == true
-end
-
-function Pride.ESP.Cleanup()
-    for player, entry in pairs(ESP.entries) do
-        destroyEntry(player)
-    end
-    ESP.entries = {}
-    maxHPCache = {}
-    for _, c in pairs(ESP.connections) do
-        pcall(function() c:Disconnect() end)
-    end
-    ESP.connections = {}
-    for part, data in pairs(ESP.chams) do
-        if part and part.Parent then
-            part.Color = data.original
-            part.Transparency = data.originalTransparency
-        end
-    end
-    ESP.chams = {}
-    if ESP.gui then
-        pcall(function() ESP.gui:Destroy() end)
-        ESP.gui = nil
-        ESP.espLayer = nil
+    for p, hl in pairs(Chams) do
+        if hl then hl.OutlineTransparency = v and 0 or 1 end
     end
 end
-
-Pride.ESP.ClearAll = Pride.ESP.Cleanup
-Pride.ESP.Update = function() end
-Pride.ESP.UpdateText = function() end
-
-pcall(buildRootGui)
-pcall(setupAllPlayers)
-
-addConnection(RunService.RenderStepped:Connect(function()
-    pcall(updateESP)
-end))
 
 return Pride.ESP

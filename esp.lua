@@ -1,8 +1,8 @@
 Pride = Pride or {}
-Pride.ESP = {}
-Pride.ESP.Players = {}
-Pride.ESP.Chams = {}
-Pride.ESP.Skeletons = {}
+Pride.ESP = Pride.ESP or {}
+Pride.ESP.Players = Pride.ESP.Players or {}
+Pride.ESP.Chams = Pride.ESP.Chams or {}
+Pride.ESP.Skeletons = Pride.ESP.Skeletons or {}
 
 local ESP = Pride.ESP.Players
 local Chams = Pride.ESP.Chams
@@ -112,15 +112,15 @@ function Pride.ESP.Update(p)
     local Workspace = Pride.Workspace
     if p == player then return end
     if not config.ESP_Enabled then
-        if ESP[p] then ESP[p]:Destroy() ESP[p] = nil end
-        if Chams[p] then Chams[p]:Destroy() Chams[p] = nil end
+        if ESP[p] then ESP[p]:Destroy(); ESP[p] = nil end
+        if Chams[p] then Chams[p]:Destroy(); Chams[p] = nil end
         hideSkeleton(p)
         return
     end
     local char = p.Character
     if not char then
-        if ESP[p] then ESP[p]:Destroy() ESP[p] = nil end
-        if Chams[p] then Chams[p]:Destroy() Chams[p] = nil end
+        if ESP[p] then ESP[p]:Destroy(); ESP[p] = nil end
+        if Chams[p] then Chams[p]:Destroy(); Chams[p] = nil end
         hideSkeleton(p)
         return
     end
@@ -174,7 +174,7 @@ function Pride.ESP.Update(p)
             end
         end
     else
-        if Chams[p] then Chams[p]:Destroy() Chams[p] = nil end
+        if Chams[p] then Chams[p]:Destroy(); Chams[p] = nil end
         for _, part in ipairs(char:GetDescendants()) do
             if part:IsA("BasePart") then
                 local d = part:FindFirstChild("PrideChamDecal")
@@ -193,22 +193,28 @@ function Pride.ESP.UpdateText()
     local config = Pride.Config
     local Workspace = Pride.Workspace
     for p, box in pairs(ESP) do
-        if p.Character then
+        if box and box.Parent and p.Character then
             local hum = p.Character:FindFirstChildOfClass("Humanoid")
             local txt = box:FindFirstChild("TextLabel")
             local stunFrame = box:FindFirstChild("StunIndicator")
             if hum and txt then
                 local s = p.Name
-                if config.ESP_ShowHP and hum.Health > 0 then s = s .. " | HP: " .. math.floor(hum.Health) end
+                if config.ESP_ShowHP and hum.Health > 0 then
+                    s = s .. " | HP: " .. math.floor(hum.Health)
+                end
                 local stats = p:FindFirstChild("PlayerStats")
                 if stats then
                     if config.ESP_ShowStand then
                         local stand = stats:FindFirstChild("Stand")
-                        if stand and stand.Value ~= "" then s = s .. " | " .. stand.Value end
+                        if stand and stand.Value ~= "" then
+                            s = s .. " | " .. stand.Value
+                        end
                     end
                     if config.ESP_ShowSpec then
                         local spec = stats:FindFirstChild("Spec")
-                        if spec and spec.Value ~= "" then s = s .. " | " .. spec.Value end
+                        if spec and spec.Value ~= "" then
+                            s = s .. " | " .. spec.Value
+                        end
                     end
                 end
                 txt.Text = s
@@ -219,7 +225,10 @@ function Pride.ESP.UpdateText()
                         for _, track in ipairs(tHum:GetPlayingAnimationTracks()) do
                             local id = tostring(track.Animation.AnimationId)
                             for stunId, _ in pairs(StunAnimIds) do
-                                if id:find(stunId) then isStunned = true break end
+                                if id:find(stunId) then
+                                    isStunned = true
+                                    break
+                                end
                             end
                             if isStunned then break end
                         end
@@ -238,7 +247,10 @@ function Pride.ESP.UpdateText()
                                 for _, track in ipairs(sHum:GetPlayingAnimationTracks()) do
                                     local id = tostring(track.Animation.AnimationId)
                                     for stunId, _ in pairs(StunAnimIds) do
-                                        if id:find(stunId) then isStunned = true break end
+                                        if id:find(stunId) then
+                                            isStunned = true
+                                            break
+                                        end
                                     end
                                     if isStunned then break end
                                 end
@@ -256,8 +268,8 @@ function Pride.ESP.UpdateText()
 end
 
 function Pride.ESP.Clear(p)
-    if ESP[p] then ESP[p]:Destroy() ESP[p] = nil end
-    if Chams[p] then Chams[p]:Destroy() Chams[p] = nil end
+    if ESP[p] then ESP[p]:Destroy(); ESP[p] = nil end
+    if Chams[p] then Chams[p]:Destroy(); Chams[p] = nil end
     if Skeletons[p] then
         for _, line in ipairs(Skeletons[p]) do
             if line then pcall(function() line:Remove() end) end

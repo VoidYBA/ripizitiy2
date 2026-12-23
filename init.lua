@@ -937,61 +937,6 @@ local function updateChowderScreenSpace()
     end
 end
 
-local ChowderSection = VisualsTab:Section({ Title = "Chowder Effect" })
-ChowderSection:Toggle({ Title = "Enable Chowder", Value = false, Callback = function(v)
-    chowderActive = v
-    refreshChowder()
-end })
-ChowderSection:Dropdown({
-    Title = "Texture",
-    Values = {"Cosmic", "YBA", "Rainbow", "Nurik"},
-    Default = "Cosmic",
-    Callback = function(selected)
-        for _, t in ipairs(ChowderTextures) do
-            if t.name == selected then
-                chowderCurrentTexture = t.id
-                if chowderActive then refreshChowder() end
-                break
-            end
-        end
-    end,
-})
-
-player.CharacterAdded:Connect(function(char)
-    task.wait(0.3)
-    if chowderActive then refreshChowder() end
-end)
-
-table.insert(connections, RunService.RenderStepped:Connect(function()
-    if chowderActive then
-        pcall(updateChowderScreenSpace)
-    end
-end))
-
-table.insert(connections, RunService.Heartbeat:Connect(function()
-    if not chowderActive then return end
-    local char = player.Character
-    if char then
-        for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") and not chowderSurfaces[part] then
-                if not chowderOriginalParts[part] then
-                    chowderOriginalParts[part] = { transparency = part.Transparency, color = part.Color }
-                end
-                part.Transparency = 0
-                for _, child in ipairs(part:GetChildren()) do
-                    if (child:IsA("Decal") or child:IsA("Texture")) and child.Name ~= "PrideChowderSG" then
-                        if chowderOriginalDecals[child] == nil then
-                            chowderOriginalDecals[child] = child.Transparency
-                        end
-                        child.Transparency = 1
-                    end
-                end
-                chowderSurfaces[part] = createChowderForPart(part, chowderCurrentTexture)
-            end
-        end
-    end
-end))
-
 local PlayerSection1 = PlayerTab:Section({ Title = "Move Stacking Boxing Shuffle" })
 PlayerSection1:Toggle({ Title = "Enable MS Shuffle", Value = config.Enabled, Callback = function(v) config.Enabled = v saveConfig() end })
 PlayerSection1:Toggle({ Title = "Require Gloves", Value = config.RequireGloves, Callback = function(v) config.RequireGloves = v saveConfig() end })

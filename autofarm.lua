@@ -32,21 +32,10 @@ local function getAutoCfg()
     return Pride.AutoFarmConfig or {}
 end
 
-local function getPromptPosition(prox)
-    local part = prox.Parent
-    if not part then return nil end
-    if part:IsA("BasePart") then return part.Position end
-    if part:IsA("Model") then
-        local primary = part.PrimaryPart or part:FindFirstChildWhichIsA("BasePart", true)
-        if primary then return primary.Position end
-    end
-    return nil
-end
-
 local function lockToPosition(position)
     local cfg = getAutoCfg()
-    local cooldown = cfg.TPCooldown or 0.1
-    local offset = cfg.TPOffset or 0
+    local cooldown = cfg.TPCooldown or 0.15
+    local offset = cfg.TPOffset or 10
     local now = tick()
     local elapsed = now - lastTPTime
     if elapsed < cooldown then
@@ -148,58 +137,6 @@ local function waitForPickup(item, timeout)
     return false
 end
 
-local function tryFirePrompt(item)
-    local prox = Pride.Utils.GetItemProximityPrompt(item)
-    if not prox then return false end
-    local player = Pride.Player
-    local char = player.Character
-    if not char then return false end
-    local hrp = char:FindFirstChild("HumanoidRootPart")
-    if not hrp then return false end
-
-    local proxPos = getPromptPosition(prox)
-    if proxPos then
-        local dist = (proxPos - hrp.Position).Magnitude
-        local maxDist = (prox.MaxActivationDistance or 10)
-        if dist > maxDist * 0.8 then
-            lockToPosition(proxPos)
-            task.wait(0.08)
-        end
-    end
-
-    for attempt = 1, 5 do
-        if not enabled then break end
-        if not prox.Parent then break end
-        if not Pride.Utils.IsItemAvailable(item) then return true end
-
-        if prox.Enabled ~= false then
-            pcall(function()
-                if fireproximityprompt then
-                    fireproximityprompt(prox)
-                end
-            end)
-            if prox.Triggered and firesignal then
-                pcall(function()
-                    firesignal(prox.Triggered)
-                end)
-            end
-            pcall(function()
-                if prox.HoldDuration and prox.HoldDuration > 0 then
-                    prox:InputHoldBegin()
-                    task.wait(prox.HoldDuration + 0.05)
-                    prox:InputHoldEnd()
-                end
-            end)
-        end
-
-        if waitForPickup(item, 0.5) then
-            return true
-        end
-        task.wait(0.08)
-    end
-    return false
-end
-
 local function startHPMonitor()
     if hpMonitorThread then return end
     hpMonitorThread = task.spawn(function()
@@ -250,15 +187,16 @@ local function autofarmLoop()
                     if not enabled then break end
                     if Pride.Utils.IsItemAvailable(entry.item) then
                         currentTarget = entry.item
+                        lockToPosition(entry.pos)
+                        local cfg = getAutoCfg()
+                        task.wait(cfg.TPSpeed or 1.0)
                         local prox = Pride.Utils.GetItemProximityPrompt(entry.item)
-                        local pos = entry.pos
                         if prox then
-                            local pp = getPromptPosition(prox)
-                            if pp then pos = pp end
+                            pcall(function()
+                                fireproximityprompt(prox)
+                            end)
                         end
-                        lockToPosition(pos)
-                        task.wait(0.08)
-                        local picked = tryFirePrompt(entry.item)
+                        local picked = waitForPickup(entry.item, 5)
                         if picked then
                             totalPicked = totalPicked + 1
                             local itemName = entry.name or entry.item.Name

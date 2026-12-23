@@ -32,9 +32,20 @@ local function getAutoCfg()
     return Pride.AutoFarmConfig or {}
 end
 
+local function getPromptPosition(prox)
+    local part = prox.Parent
+    if not part then return nil end
+    if part:IsA("BasePart") then return part.Position end
+    if part:IsA("Model") then
+        local primary = part.PrimaryPart or part:FindFirstChildWhichIsA("BasePart", true)
+        if primary then return primary.Position end
+    end
+    return nil
+end
+
 local function lockToPosition(position)
     local cfg = getAutoCfg()
-    local cooldown = cfg.TPCooldown or 0.15
+    local cooldown = cfg.TPCooldown or 0.1
     local offset = cfg.TPOffset or 0
     local now = tick()
     local elapsed = now - lastTPTime
@@ -137,16 +148,6 @@ local function waitForPickup(item, timeout)
     return false
 end
 
-local function getPromptPosition(prox)
-    local part = prox.Parent
-    if part and part:IsA("BasePart") then return part.Position end
-    if part and part:IsA("Model") then
-        local primary = part.PrimaryPart or part:FindFirstChildWhichIsA("BasePart", true)
-        if primary then return primary.Position end
-    end
-    return nil
-end
-
 local function tryFirePrompt(item)
     local prox = Pride.Utils.GetItemProximityPrompt(item)
     if not prox then return false end
@@ -159,10 +160,10 @@ local function tryFirePrompt(item)
     local proxPos = getPromptPosition(prox)
     if proxPos then
         local dist = (proxPos - hrp.Position).Magnitude
-        local maxDist = (prox.MaxActivationDistance or 10) + 5
-        if dist > maxDist then
+        local maxDist = (prox.MaxActivationDistance or 10)
+        if dist > maxDist * 0.8 then
             lockToPosition(proxPos)
-            task.wait(0.1)
+            task.wait(0.08)
         end
     end
 
@@ -194,7 +195,7 @@ local function tryFirePrompt(item)
         if waitForPickup(item, 0.5) then
             return true
         end
-        task.wait(0.1)
+        task.wait(0.08)
     end
     return false
 end
@@ -256,7 +257,7 @@ local function autofarmLoop()
                             if pp then pos = pp end
                         end
                         lockToPosition(pos)
-                        task.wait(0.1)
+                        task.wait(0.08)
                         local picked = tryFirePrompt(entry.item)
                         if picked then
                             totalPicked = totalPicked + 1

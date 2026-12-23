@@ -454,6 +454,32 @@ local function checkStunned(player)
     return isStunned
 end
 
+local function updateChams(player, character, enabled, outline)
+    local existing = ESP.chams[player]
+    if enabled then
+        if not existing or not existing.Parent then
+            local hl = Instance.new("Highlight")
+            hl.Name = "PrideESPChams"
+            hl.FillColor = Color3.fromRGB(255, 0, 0)
+            hl.FillTransparency = 0.5
+            hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+            hl.OutlineTransparency = outline and 0 or 1
+            hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            hl.Adornee = character
+            hl.Parent = character
+            ESP.chams[player] = hl
+        else
+            existing.Adornee = character
+            existing.OutlineTransparency = outline and 0 or 1
+        end
+    else
+        if existing then
+            pcall(function() existing:Destroy() end)
+            ESP.chams[player] = nil
+        end
+    end
+end
+
 local function updateESP()
     local camera = workspace.CurrentCamera
     if not camera then return end
@@ -465,6 +491,10 @@ local function updateESP()
     for player, entry in pairs(ESP.entries) do
         if player == LocalPlayer or not ESP.enabled or not config.ESP_Enabled then
             hideEntry(entry)
+            if ESP.chams[player] then
+                pcall(function() ESP.chams[player]:Destroy() end)
+                ESP.chams[player] = nil
+            end
         else
             local character = player.Character
             local head = character and character:FindFirstChild("Head")
@@ -475,6 +505,10 @@ local function updateESP()
                     entry.dead = true
                 end
                 hideEntry(entry)
+                if ESP.chams[player] then
+                    pcall(function() ESP.chams[player]:Destroy() end)
+                    ESP.chams[player] = nil
+                end
             else
                 if entry.dead then
                     entry.dead = false
@@ -563,6 +597,8 @@ local function updateESP()
                             if dot then dot.Visible = false end
                         end
                     end
+
+                    updateChams(player, character, config.ESP_Chams, config.ESP_ChamsOutline)
                 end
             end
         end
@@ -596,6 +632,10 @@ local function setupAllPlayers()
     addConnection(Players.PlayerRemoving:Connect(function(player)
         maxHPCache[player] = nil
         destroyEntry(player)
+        if ESP.chams[player] then
+            pcall(function() ESP.chams[player]:Destroy() end)
+            ESP.chams[player] = nil
+        end
     end))
 end
 
@@ -614,6 +654,10 @@ function Pride.ESP.Disable()
     for _, entry in pairs(ESP.entries) do
         hideEntry(entry)
     end
+    for player, hl in pairs(ESP.chams) do
+        pcall(function() hl:Destroy() end)
+    end
+    ESP.chams = {}
 end
 
 function Pride.ESP.Set(state)
@@ -634,6 +678,11 @@ end
 
 function Pride.ESP.SetChamsOutline(v)
     ESP.chamsOutline = v == true
+    for player, hl in pairs(ESP.chams) do
+        if hl and hl.Parent then
+            hl.OutlineTransparency = ESP.chamsOutline and 0 or 1
+        end
+    end
 end
 
 function Pride.ESP.Cleanup()
@@ -646,6 +695,10 @@ function Pride.ESP.Cleanup()
         pcall(function() c:Disconnect() end)
     end
     ESP.connections = {}
+    for player, hl in pairs(ESP.chams) do
+        pcall(function() hl:Destroy() end)
+    end
+    ESP.chams = {}
     if ESP.gui then
         pcall(function() ESP.gui:Destroy() end)
         ESP.gui = nil

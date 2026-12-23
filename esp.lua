@@ -563,31 +563,8 @@ local function updateESP()
                             if dot then dot.Visible = false end
                         end
                     end
-
-                    if config.ESP_Chams then
-                        local chamsColor = Color3.fromRGB(255, 0, 0)
-                        for _, part in ipairs(character:GetDescendants()) do
-                            if part:IsA("BasePart") then
-                                if not ESP.chams[part] then
-                                    ESP.chams[part] = { original = part.Color, originalTransparency = part.Transparency }
-                                    part.Color = chamsColor
-                                    part.Transparency = 0
-                                end
-                            end
-                        end
-                    end
                 end
             end
-        end
-    end
-
-    if not config.ESP_Chams then
-        for part, data in pairs(ESP.chams) do
-            if part and part.Parent then
-                part.Color = data.original
-                part.Transparency = data.originalTransparency
-            end
-            ESP.chams[part] = nil
         end
     end
 end
@@ -669,13 +646,6 @@ function Pride.ESP.Cleanup()
         pcall(function() c:Disconnect() end)
     end
     ESP.connections = {}
-    for part, data in pairs(ESP.chams) do
-        if part and part.Parent then
-            part.Color = data.original
-            part.Transparency = data.originalTransparency
-        end
-    end
-    ESP.chams = {}
     if ESP.gui then
         pcall(function() ESP.gui:Destroy() end)
         ESP.gui = nil
